@@ -2,7 +2,7 @@
 
 services:
   killbill:
-    image: killbill/killbill:0.24.9
+    image: killbill/killbill:0.24.9@sha256:2a61cf4a0390e90ed67a54e9dec6a65874bceac2ded18129fc1b006c51dda6cb
     ports:
       - "8080:8080"
     extra_hosts:
@@ -16,14 +16,14 @@ services:
     depends_on:
       - db
   db:
-    image: killbill/mariadb:0.24
+    image: killbill/mariadb:0.24@sha256:ae4b7531c932b24e19bf48481865cae8af02a6cfce285bf3d10bffe8ea887d08
     environment:
       - MYSQL_ROOT_PASSWORD=root
       - MYSQL_DATABASE=killbill
       - MYSQL_USER=killbill
       - MYSQL_PASSWORD=killbill
   kaui:
-    image: killbill/kaui:3.0.9
+    image: killbill/kaui:3.0.9@sha256:2da4ae6290d1acf97209d291730b2907217ace24a6a5626dd04de466169c8477
     ports:
       - "9090:8080"
     environment:
