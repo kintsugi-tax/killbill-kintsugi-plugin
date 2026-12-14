@@ -73,24 +73,34 @@
         <osgi.private>com.trykintsugi.killbill.*</osgi.private>
     </properties>
 
+    <!-- Override killbill-oss-parent's Jackson 2.13.x so every jackson-* module
+         moves together (core, databind, annotations, dataformat, datatype). -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>2.22.4</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
-        <!-- Align jackson-* together: databind 2.22 needs annotations with JsonSerializeAs;
-             parent still manages annotations at 2.13.x which breaks tests if only databind is bumped.
-             jackson-annotations uses major.minor only (2.22), not 2.22.4. -->
+        <!-- Direct pins stay so Dependabot bumps them; versions come from jackson-bom.
+             annotations uses major.minor only (2.22), not 2.22.4. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
-            <version>2.22</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
-            <version>2.22.4</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.22.4</version>
         </dependency>
         <dependency>
             <groupId>com.github.tomakehurst</groupId>
