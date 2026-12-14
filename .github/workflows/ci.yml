@@ -8,11 +8,15 @@ on:
 
 jobs:
   ci:
-    # Shared workflow requires these secret names since the Cloudsmith switch
-    # (2026-09). Omitting them makes every run end in startup_failure with no jobs.
-    uses: killbill/gh-actions-shared/.github/workflows/ci.yml@main
+    # Pin before the Cloudsmith switch (2026-09). Shared @main requires
+    # CLOUDSMITH_* secrets this fork does not have; empty passwords 401 the
+    # parent POM. Pre-Cloudsmith uses Maven Central, where killbill-oss-parent
+    # is published. JDK 11 matches release.yml.
+    uses: killbill/gh-actions-shared/.github/workflows/ci.yml@e2029c545a16a65002f46255c30908bbbbc2761b
     with:
       test-profile-matrix: '[ "travis" ]'
+      jdk-matrix: '[ "11" ]'
+      ff-jdk: '11'
       maven_args: >-
         -Dmaven.test.redirectTestOutputToFile=true
         -Dcheck.skip-dependency=true
@@ -21,6 +25,3 @@ jobs:
         -Dcheck.skip-duplicate-finder=true
         -Dcheck.skip-enforcer=true
         -Dcheck.skip-rat=true
-    secrets:
-      CLOUDSMITH_CENTRAL_PASSWORD: ${{ secrets.CLOUDSMITH_CENTRAL_PASSWORD }}
-      CLOUDSMITH_KILLBILL_MAVEN_REPO_PASSWORD: ${{ secrets.CLOUDSMITH_KILLBILL_MAVEN_REPO_PASSWORD }}
