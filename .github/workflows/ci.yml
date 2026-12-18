@@ -8,9 +8,12 @@ on:
 
 jobs:
   ci:
-    uses: killbill/gh-actions-shared/.github/workflows/ci.yml@main
+    # This revision resolves the Kill Bill parent POM from Maven Central.
+    uses: killbill/gh-actions-shared/.github/workflows/ci.yml@e2029c545a16a65002f46255c30908bbbbc2761b  # main @ 2026-04-24
     with:
       test-profile-matrix: '[ "travis" ]'
+      jdk-matrix: '[ "11" ]'
+      ff-jdk: '11'
       maven_args: >-
         -Dmaven.test.redirectTestOutputToFile=true
         -Dcheck.skip-dependency=true
