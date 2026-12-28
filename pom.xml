@@ -69,7 +69,7 @@
         <check.skip-rat>true</check.skip-rat>
         <check.skip-spotbugs>false</check.skip-spotbugs>
         <check.spotbugs-exclude-filter-file>spotbugs-exclude.xml</check.spotbugs-exclude-filter-file>
-        <!-- killbill-oss-parent manages Jackson with these properties, and its entries win over an imported BOM. -->
+        <!-- killbill-oss-parent manages Jackson with these properties, and its entries win over an imported Bill of Materials (BOM). -->
         <jackson-databind.version>${jackson.version}</jackson-databind.version>
         <jackson.version>2.22.4</jackson.version>
         <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
