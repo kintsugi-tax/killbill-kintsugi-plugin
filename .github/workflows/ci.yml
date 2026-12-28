@@ -8,11 +8,8 @@ on:
 
 jobs:
   ci:
-    # Pin before the Cloudsmith switch (2026-09). Shared @main requires
-    # CLOUDSMITH_* secrets this fork does not have; empty passwords 401 the
-    # parent POM. Pre-Cloudsmith uses Maven Central, where killbill-oss-parent
-    # is published. JDK 11 matches release.yml.
-    uses: killbill/gh-actions-shared/.github/workflows/ci.yml@e2029c545a16a65002f46255c30908bbbbc2761b
+    # This revision resolves the Kill Bill parent POM from Maven Central.
+    uses: killbill/gh-actions-shared/.github/workflows/ci.yml@e2029c545a16a65002f46255c30908bbbbc2761b  # main @ 2026-04-24
     with:
       test-profile-matrix: '[ "travis" ]'
       jdk-matrix: '[ "11" ]'
