@@ -17,6 +17,7 @@
 package com.trykintsugi.killbill;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemplateTransformer;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.trykintsugi.killbill.internal.KintsugiTaxClient;
 import org.joda.time.Period;
@@ -54,6 +55,7 @@ import java.util.UUID;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -73,7 +75,9 @@ public class TestKintsugiInvoicePluginApi {
 
     @BeforeMethod(groups = "fast")
     public void setUp() throws Exception {
-        wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
+        wireMockServer = new WireMockServer(wireMockConfig()
+                .dynamicPort()
+                .extensions(new ResponseTemplateTransformer(false)));
         wireMockServer.start();
 
         final Clock clock = new DefaultClock();
@@ -197,6 +201,56 @@ public class TestKintsugiInvoicePluginApi {
     }
 
     @Test(groups = "fast")
+    public void testLinesWithoutIdsKeepTheirOwnTaxWhenResponseIsReversed() {
+        // Echo the ids the plugin sent, last line first, so only the ids can match tax to a line.
+        wireMockServer.stubFor(post(urlPathEqualTo("/killbill/tax/estimate"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withTransformers("response-template")
+                        .withBody("{\"documents\":[{\"line_items\":["
+                                + "{\"external_id\":\"" + sentLineId(1) + "\",\"tax_amount\":\"2.50\"},"
+                                + "{\"external_id\":\"" + sentLineId(0) + "\",\"tax_amount\":\"1.00\"}"
+                                + "]}]}")));
+
+        final Invoice invoice = TestUtils.buildInvoice(account);
+        final InvoiceItem first = buildItemWithoutId(invoice, new BigDecimal("10"), "first-plan");
+        final InvoiceItem second = buildItemWithoutId(invoice, new BigDecimal("25"), "second-plan");
+        Mockito.when(invoice.getInvoiceItems()).thenReturn(List.of(first, second));
+
+        final List<InvoiceItem> taxItems = pluginApi.getAdditionalInvoiceItems(
+                invoice, true, List.of(), invoiceContext).getAdditionalItems();
+
+        Assert.assertEquals(taxItems.size(), 2);
+        Assert.assertEquals(taxItems.get(0).getPlanName(), "second-plan");
+        Assert.assertEquals(taxItems.get(0).getAmount(), new BigDecimal("2.50"));
+        Assert.assertEquals(taxItems.get(1).getPlanName(), "first-plan");
+        Assert.assertEquals(taxItems.get(1).getAmount(), new BigDecimal("1.00"));
+    }
+
+    @Test(groups = "fast")
+    public void testThreeDecimalCurrencyReachesTheRequestUnrounded() {
+        final UUID chargeId = UUID.randomUUID();
+        stubTaxResponse(chargeId, "0.100", "/killbill/tax/estimate");
+        final Invoice invoice = TestUtils.buildInvoice(account);
+        Mockito.when(invoice.getCurrency()).thenReturn(Currency.KWD);
+        final InvoiceItem charge = TestUtils.buildInvoiceItem(
+                invoice, InvoiceItemType.EXTERNAL_CHARGE, new BigDecimal("1.235"), null);
+        Mockito.when(charge.getId()).thenReturn(chargeId);
+        final InvoiceItem adjustment = TestUtils.buildInvoiceItem(
+                invoice, InvoiceItemType.ITEM_ADJ, new BigDecimal("-0.004"), chargeId);
+        Mockito.when(adjustment.getId()).thenReturn(UUID.randomUUID());
+        Mockito.when(invoice.getInvoiceItems()).thenReturn(List.of(charge, adjustment));
+
+        pluginApi.getAdditionalInvoiceItems(invoice, true, List.of(), invoiceContext);
+
+        for (final String amount : List.of("1.235", "-0.004")) {
+            wireMockServer.verify(1, postRequestedFor(urlPathEqualTo("/killbill/tax/estimate"))
+                    .withRequestBody(matchingJsonPath(
+                            "$.documents[0].line_items[0].amount", equalTo(amount))));
+        }
+    }
+
+    @Test(groups = "fast")
     public void testDryRunUsesEstimateEndpoint() throws Exception {
         final UUID itemId = UUID.randomUUID();
         stubTaxResponse(itemId, "1.00", "/killbill/tax/estimate");
@@ -304,6 +358,19 @@ public class TestKintsugiInvoicePluginApi {
         properties.setProperty("kintsugiUrl", kintsugiUrl);
         properties.setProperty("hmacSecret", HMAC_SECRET);
         configurationHandler.setDefaultConfigurable(configurationHandler.createConfigurable(properties));
+    }
+
+    private static String sentLineId(final int index) {
+        return "{{jsonPath request.body '$.documents[0].line_items[" + index + "].external_id'}}";
+    }
+
+    private static InvoiceItem buildItemWithoutId(
+            final Invoice invoice, final BigDecimal amount, final String planName) {
+        final InvoiceItem item = TestUtils.buildInvoiceItem(
+                invoice, InvoiceItemType.RECURRING, amount, null);
+        Mockito.when(item.getId()).thenReturn(null);
+        Mockito.when(item.getPlanName()).thenReturn(planName);
+        return item;
     }
 
     private String wireMockBaseUrl() {

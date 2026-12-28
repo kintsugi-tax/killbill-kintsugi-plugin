@@ -25,20 +25,42 @@ import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
 import org.mockito.Mockito;
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 public class TestInvoiceRequestMapper {
 
-    @Test(groups = "fast")
-    public void testFormatAmountUsesTwoDecimalPlaces() {
-        Assert.assertEquals(InvoiceRequestMapper.formatAmount(new BigDecimal("100")), "100.00");
-        Assert.assertEquals(InvoiceRequestMapper.formatAmount(new BigDecimal("99.994")), "99.99");
-        Assert.assertEquals(InvoiceRequestMapper.formatAmount(null), "0.00");
+    @DataProvider(name = "amountsByCurrency")
+    public Object[][] amountsByCurrency() {
+        return new Object[][] {
+            {"100", Currency.USD, "100.00"},
+            {"99.994", Currency.USD, "99.99"},
+            {"1.235", Currency.USD, "1.24"},
+            {null, Currency.USD, "0.00"},
+            {"1.235", Currency.KWD, "1.235"},
+            {"0.004", Currency.KWD, "0.004"},
+            {"-1.2345", Currency.KWD, "-1.235"},
+            {null, Currency.KWD, "0.000"},
+            {"100", Currency.JPY, "100"},
+            // The JDK does not know BTC or GGP.
+            {"0.00012345", Currency.BTC, "0.00012345"},
+            {"1.235", Currency.GGP, "1.24"},
+            // The JDK reports no minor unit for XDR.
+            {"1.235", Currency.XDR, "1.24"},
+        };
+    }
+
+    @Test(groups = "fast", dataProvider = "amountsByCurrency")
+    public void testFormatAmountUsesTheCurrencyPrecision(
+            final String amount, final Currency currency, final String expected) {
+        final BigDecimal value = amount != null ? new BigDecimal(amount) : null;
+        Assert.assertEquals(InvoiceRequestMapper.formatAmount(value, currency), expected);
     }
 
     @Test(groups = "fast")
@@ -218,7 +240,7 @@ public class TestInvoiceRequestMapper {
                 .build();
 
         final ObjectNode request = InvoiceRequestMapper.toEstimateRequest(
-                invoice, account, true, null, metadata);
+                invoice, account, true, null, metadata, new HashMap<>());
         final ObjectNode document = (ObjectNode) request.path("documents").get(0);
         final ObjectNode customer = (ObjectNode) document.path("customer");
 
@@ -263,7 +285,7 @@ public class TestInvoiceRequestMapper {
                 .build();
 
         final ObjectNode request = InvoiceRequestMapper.toEstimateRequest(
-                invoice, account, true, null, metadata);
+                invoice, account, true, null, metadata, new HashMap<>());
         final ObjectNode document = (ObjectNode) request.path("documents").get(0);
 
         Assert.assertEquals(document.path("ship_to").path("postal_code").asText(), "94105");
