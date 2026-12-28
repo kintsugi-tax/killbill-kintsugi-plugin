@@ -69,20 +69,46 @@
         <check.skip-rat>true</check.skip-rat>
         <check.skip-spotbugs>false</check.skip-spotbugs>
         <check.spotbugs-exclude-filter-file>spotbugs-exclude.xml</check.spotbugs-exclude-filter-file>
+        <!-- killbill-oss-parent manages Jackson with these properties, and its entries win over an imported Bill of Materials (BOM). -->
+        <jackson-databind.version>${jackson.version}</jackson-databind.version>
+        <jackson.version>2.22.4</jackson.version>
         <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
         <osgi.private>com.trykintsugi.killbill.*</osgi.private>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- The BOM covers the Jackson modules that killbill-oss-parent does not manage. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- jackson-annotations has no patch releases, so the jackson.version value does not exist for it. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-annotations</artifactId>
+                <version>2.22</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
-            <version>2.18.6</version>
+            <version>${jackson.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.18.6</version>
+            <version>${jackson.version}</version>
         </dependency>
         <dependency>
             <groupId>com.github.tomakehurst</groupId>
