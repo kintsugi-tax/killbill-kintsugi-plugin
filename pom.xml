@@ -69,27 +69,33 @@
         <check.skip-rat>true</check.skip-rat>
         <check.skip-spotbugs>false</check.skip-spotbugs>
         <check.spotbugs-exclude-filter-file>spotbugs-exclude.xml</check.spotbugs-exclude-filter-file>
+        <!-- killbill-oss-parent manages Jackson with these properties, and its entries win over an imported BOM. -->
+        <jackson-databind.version>${jackson.version}</jackson-databind.version>
+        <jackson.version>2.22.4</jackson.version>
         <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
         <osgi.private>com.trykintsugi.killbill.*</osgi.private>
     </properties>
 
-    <!-- Override killbill-oss-parent's Jackson 2.13.x so every jackson-* module
-         moves together (core, databind, annotations, dataformat, datatype). -->
     <dependencyManagement>
         <dependencies>
+            <!-- The BOM covers the Jackson modules that killbill-oss-parent does not manage. -->
             <dependency>
                 <groupId>com.fasterxml.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
-                <version>2.22.4</version>
+                <version>${jackson.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- jackson-annotations has no patch releases, so the jackson.version value does not exist for it. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-annotations</artifactId>
+                <version>2.22</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
-        <!-- Direct pins stay so Dependabot bumps them; versions come from jackson-bom.
-             annotations uses major.minor only (2.22), not 2.22.4. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
@@ -97,10 +103,12 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
         </dependency>
         <dependency>
             <groupId>com.github.tomakehurst</groupId>
