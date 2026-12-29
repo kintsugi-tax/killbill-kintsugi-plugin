@@ -9,6 +9,10 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 5
     open-pull-requests-limit: 5
+    groups:
+      jackson:
+        patterns:
+          - "com.fasterxml.jackson*"
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

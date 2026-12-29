@@ -16,6 +16,8 @@
 
 package com.trykintsugi.killbill.internal;
 
+import com.fasterxml.jackson.core.Version;
+import com.fasterxml.jackson.databind.cfg.PackageVersion;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.joda.time.LocalDate;
 import org.killbill.billing.account.api.Account;
@@ -35,6 +37,14 @@ import java.util.Map;
 import java.util.UUID;
 
 public class TestInvoiceRequestMapper {
+
+    @Test(groups = "fast")
+    public void testJacksonDatabindIsAtLeastPatchedVersion() {
+        // Versions before 2.22.4 have known vulnerabilities, and the parent POM can silently restore one.
+        final Version minimum = new Version(2, 22, 4, null, "com.fasterxml.jackson.core", "jackson-databind");
+        Assert.assertTrue(PackageVersion.VERSION.compareTo(minimum) >= 0,
+                "jackson-databind " + PackageVersion.VERSION + " is older than " + minimum);
+    }
 
     @DataProvider(name = "amountsByCurrency")
     public Object[][] amountsByCurrency() {
