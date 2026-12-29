@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.joda.time.LocalDate;
 import org.killbill.billing.account.api.Account;
+import org.killbill.billing.catalog.api.Currency;
 import org.killbill.billing.invoice.api.Invoice;
 import org.killbill.billing.invoice.api.InvoiceItem;
 import org.killbill.billing.invoice.api.InvoiceItemType;
@@ -44,6 +45,11 @@ public final class InvoiceRequestMapper {
      */
     static final String EXTERNAL_CHARGE_PRODUCT_EXTERNAL_ID = "EXTERNAL_CHARGE";
 
+    private static final int DEFAULT_FRACTION_DIGITS = 2;
+
+    /** The JDK does not know BTC. Kill Bill itself rounds it to 8 decimals. */
+    private static final int BTC_FRACTION_DIGITS = 8;
+
     private InvoiceRequestMapper() {}
 
     public static ObjectNode toEstimateRequest(
@@ -51,15 +57,22 @@ public final class InvoiceRequestMapper {
             final Account account,
             final boolean dryRun,
             final String tenantId) {
-        return toEstimateRequest(invoice, account, dryRun, tenantId, AccountTaxMetadata.empty());
+        return toEstimateRequest(
+                invoice, account, dryRun, tenantId, AccountTaxMetadata.empty(), new HashMap<>());
     }
 
+    /**
+     * @param itemsByExternalId receives each line sent, keyed by its {@code external_id}. An item
+     *     whose id Kill Bill has not assigned yet is sent under a provisional id that exists only
+     *     here, so {@link TaxItemMapper} needs this map to match its tax to the line.
+     */
     public static ObjectNode toEstimateRequest(
             final Invoice invoice,
             final Account account,
             final boolean dryRun,
             final String tenantId,
-            final AccountTaxMetadata taxMetadata) {
+            final AccountTaxMetadata taxMetadata,
+            final Map<UUID, InvoiceItem> itemsByExternalId) {
         final AccountTaxMetadata metadata = taxMetadata != null ? taxMetadata : AccountTaxMetadata.empty();
         final ArrayNode lineItems = MAPPER.createArrayNode();
 
@@ -67,13 +80,12 @@ public final class InvoiceRequestMapper {
             if (shouldSkipItem(item)) {
                 continue;
             }
-            final String externalId = item.getId() != null
-                    ? item.getId().toString()
-                    : UUID.randomUUID().toString();
+            final UUID externalId = item.getId() != null ? item.getId() : UUID.randomUUID();
+            itemsByExternalId.put(externalId, item);
 
             final ObjectNode line = MAPPER.createObjectNode();
-            line.put("external_id", externalId);
-            line.put("amount", formatAmount(item.getAmount()));
+            line.put("external_id", externalId.toString());
+            line.put("amount", formatAmount(item.getAmount(), invoice.getCurrency()));
             line.put("quantity", formatQuantity(item.getQuantity()));
             line.put("kind", "item");
             if (item.getDescription() != null) {
@@ -191,7 +203,7 @@ public final class InvoiceRequestMapper {
 
             final ObjectNode line = MAPPER.createObjectNode();
             line.put("external_id", adj.getId().toString());
-            line.put("amount", formatAmount(amount));
+            line.put("amount", formatAmount(amount, invoice.getCurrency()));
             line.put("quantity", "1");
             line.put("kind", "item");
             line.put("invoice_item_id", adj.getId().toString());
@@ -356,11 +368,23 @@ public final class InvoiceRequestMapper {
         return invoiceDate.toString();
     }
 
-    static String formatAmount(final BigDecimal amount) {
-        if (amount == null) {
-            return "0.00";
+    /** Formats an amount at the precision Kill Bill uses for its currency, for example 3 decimals for KWD. */
+    static String formatAmount(final BigDecimal amount, final Currency currency) {
+        final BigDecimal value = amount != null ? amount : BigDecimal.ZERO;
+        return value.setScale(fractionDigits(currency), RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static int fractionDigits(final Currency currency) {
+        if (currency == Currency.BTC) {
+            return BTC_FRACTION_DIGITS;
         }
-        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        try {
+            final int digits = java.util.Currency.getInstance(currency.name()).getDefaultFractionDigits();
+            return digits >= 0 ? digits : DEFAULT_FRACTION_DIGITS;
+        } catch (final IllegalArgumentException e) {
+            // Kill Bill also lists codes the JDK does not know, such as GGP. All use two decimals.
+            return DEFAULT_FRACTION_DIGITS;
+        }
     }
 
     static String formatQuantity(final BigDecimal quantity) {
